@@ -107,3 +107,9 @@ class CheckClaudeEnvironmentTests(unittest.TestCase):
         self.assertEqual(assess({**baseline, "domestic_link": "/ip/1.1.1.1"}, [
             {"ip": "1.1.1.1", "type": "公网 (STUN)"},
         ])["outcome"], "inconclusive")
+
+    def test_single_history_record_is_not_evidence_of_exit_stability(self):
+        result = self.project({"egress_link": "/ip/198.51.100.42"}, {},
+                              [{"link": "/ip/198.51.100.42"}], {})
+        self.assertEqual(result["history"]["state"], "observed")
+        self.assertIsNone(result["history"]["exit_changes"])

@@ -23,7 +23,7 @@ If all checks pass, report the result and stop. If actionable issues are found, 
 
 ## Check workflow
 
-For `check claude`, follow [the local environment workflow and report format](references/claude.md). Use the browser profile and network on the affected computer. Use the workflow below for general troubleshooting.
+For `check claude`, follow [the local environment workflow and report format](references/claude.md). Run an isolated headless browser on the affected computer; never open, attach to, or read the user's browser profile or UI for this check. Use the workflow below for general troubleshooting.
 
 1. **Identify the failing surface.** Determine OS, shell, Claude web/Desktop/Code/API, client version, exact redacted error, when it started and whether other clients work. Detect the environment using local tools; ask only for missing facts. If the agent runs remotely, collect results from the affected computer rather than diagnosing its own host.
    If no symptom is specified, start with [network diagnosis](references/network.md): public network information (with consent), DNS, address-family observations, HTTPS and proxy configuration. Then check official service status and installed client/configuration presence. Client diagnostics are supplementary. Mark unavailable or inapplicable checks SKIP; do not require an error before starting.

@@ -1,129 +1,10 @@
 """Render sanitized diagnostic observations as a standalone HTML document."""
 
 from html import escape
+from pathlib import Path
 
 
-STYLE = """/* Hallmark · shape: app screen · redesign: full · genre: atmospheric · theme: Refract · refract: glass/pool · modes: light+dark · nav: report anchors · footer: source ledger · job: diagnose · signature: egress trace */
-/* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V4 · weakest: specificity; real addresses and the measured score replace decorative diagnostics. */
-:root {
-  color-scheme: light dark;
-  --paper: light-dark(#eef5f8, #101925); --surface: light-dark(#f9fcfd, #182637);
-  --ink: light-dark(#142c3d, #e2f2f7); --muted: light-dark(#476376, #a7bfce);
-  --rule: light-dark(#b9d1de, #3b5468); --accent: light-dark(#086482, #8eddF1);
-  --accent-bg: light-dark(#dceef4, #203e52); --accent-strong: light-dark(#187e9e, #63bdd5);
-  --good: light-dark(#15594c, #a7e5d0); --good-bg: light-dark(#e3f4ee, #21423e);
-  --warn: light-dark(#733d11, #f9d39b); --warn-bg: light-dark(#fff0d9, #493624);
-  --unknown: light-dark(#40566d, #c1d1df); --unknown-bg: light-dark(#e4edf3, #26394a);
-  --lead-paper: light-dark(#e3f0f6, #1b3348); --edge: light-dark(#f6fbfd, #38556b);
-  --shadow: light-dark(#286d8e17, #10192500);
-  --body: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
-  --gap: 1rem; --radius: .65rem;
-}
-@media screen {
-  :root:has(#theme-light:checked) { color-scheme: light; }
-  :root:has(#theme-dark:checked) { color-scheme: dark; }
-}
-* { box-sizing: border-box; }
-html, body { overflow-x: clip; }
-body { margin: 0; color: var(--ink); background: var(--paper); font: 16px/1.55 var(--body); }
-main { max-width: 1120px; width: calc(100% - 2rem); margin-inline: auto; padding-block: 1.25rem 3rem; }
-.toolbar, .toolbar nav { display: flex; align-items: center; flex-wrap: wrap; }
-.toolbar { justify-content: space-between; gap: .5rem 1rem; border-block-end: 1px solid var(--rule); padding-block-end: .8rem; }
-.toolbar nav { gap: .35rem .9rem; font-size: .84rem; }
-.toolbar nav a { color: var(--muted); text-decoration: none; padding: .4rem .2rem; }
-.toolbar nav a:first-child { color: var(--ink); font-weight: 700; }
-.toolbar nav a:hover { color: var(--accent); text-decoration: underline; }
-.toolbar nav .jump { background: var(--accent-bg); color: var(--accent); border: 1px solid var(--rule); border-radius: .35rem; padding-inline: .65rem; }
-.toolbar nav .jump:active { border-color: var(--accent); }
-header { padding-block: clamp(1.4rem, 4vw, 2.6rem) 1rem; }
-.theme-picker { display: flex; flex-wrap: wrap; gap: .15rem; border: 1px solid var(--rule); border-radius: .4rem; margin: 0; padding: .2rem; min-inline-size: 0; background: var(--surface); }
-.theme-option { position: relative; cursor: pointer; }
-.visually-hidden, .theme-option input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: clip; clip-path: inset(50%); white-space: nowrap; }
-.theme-option span { display: block; padding: .25rem .52rem; border-radius: .35rem; color: var(--muted); font-size: .85rem; }
-.theme-option:hover span { color: var(--accent); }
-.theme-option:active span, .theme-option input:checked + span { background: var(--accent-bg); color: var(--accent); }
-.theme-option input:checked + span { font-weight: 700; }
-.theme-option input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-.theme-option input:disabled + span { opacity: .6; cursor: not-allowed; }
-h1, h2 { color: var(--ink); line-height: 1.23; min-width: 0; overflow-wrap: break-word; text-wrap: balance; }
-h1 { font-size: clamp(1.65rem, 4.5vw, 3.15rem); margin: 0 0 .45rem; letter-spacing: -.035em; font-weight: 700; }
-h2 { font-size: 1.04rem; margin: 0 0 .85rem; font-weight: 700; }
-p { margin: .25rem 0; }
-.meta, .note { color: var(--muted); font-size: .85rem; }
-.meta { display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; }
-.endpoint { font-family: var(--mono); }
-.meta time { font-variant-numeric: tabular-nums; }
-a { color: var(--accent); text-underline-offset: .18em; }
-a:hover { text-decoration-thickness: 2px; }
-a:active { background: var(--accent-bg); }
-a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.summary { color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: .65rem .9rem; margin-block: 0 var(--gap); }
-.summary p { color: var(--ink); font-size: .86rem; margin-block-end: 0; }
-.summary.attention { color: var(--warn); background: var(--warn-bg); }
-.summary.neutral { color: var(--unknown); border-inline-start-color: var(--accent-strong); }
-.summary h2 { font-size: .88rem; margin-block-end: 0; }
-.attention-items { display: flex; flex-wrap: wrap; gap: .4rem .65rem; list-style: none; margin: .45rem 0 0; padding: 0; }
-.attention-items a { text-decoration-thickness: 1px; }
-.attention-items a:hover { text-decoration-thickness: 2px; }
-.grid { display: grid; gap: var(--gap); margin-block-end: var(--gap); }
-.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.network { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
-.details { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); }
-.panel { min-width: 0; padding: 1.15rem; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); box-shadow: 0 3px 12px var(--shadow); overflow-wrap: anywhere; }
-.egress-grid { grid-template-columns: minmax(0, 1.48fr) repeat(2, minmax(0, 1fr)); }
-.endpoint-card { align-content: center; }
-.endpoint-card:first-child { background: var(--lead-paper); border-block-start-color: var(--accent-strong); box-shadow: inset 0 1px var(--edge), 0 3px 12px var(--shadow); }
-.endpoint-card h2 { font-size: .88rem; margin: 0; }
-.endpoint-head { display: flex; align-items: baseline; justify-content: space-between; gap: .4rem; margin-block-end: .6rem; }
-.endpoint { font-weight: 650; font-size: clamp(1.05rem, 2.9vw, 1.55rem); line-height: 1.2; margin-block: 0 .45rem; }
-.endpoint-card:first-child .endpoint { font-size: clamp(1.35rem, 3.9vw, 2.5rem); }
-.rows { margin: 0; }
-.rows > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .65rem; padding: .5rem 0; border-block-end: 1px solid var(--rule); }
-.rows > div:last-child { border-block-end: 0; }
-dt { color: var(--muted); }
-dd { margin: 0; text-align: end; font-weight: 580; }
-.tag { color: var(--unknown); background: var(--unknown-bg); border-radius: .35rem; display: inline-block; padding: .15rem .48rem; font-size: .8rem; }
-.tag.good { color: var(--good); background: var(--good-bg); }
-.tag.attention { color: var(--warn); background: var(--warn-bg); }
-.tag.review { color: var(--accent); background: var(--accent-bg); }
-.panel:has(.tag.attention) { border-block-start: 2px solid var(--warn); }
-.rows > div:has(.tag.attention, .tag.review) { background: var(--paper); border-radius: .3rem; padding-inline: .35rem; }
-.config-list { list-style: none; margin: .85rem 0 0; padding: 0; }
-.config-list li { padding: .75rem 0; border-block-start: 1px solid var(--rule); break-inside: avoid; }
-.config-list h3 { font-size: 1rem; margin: 0 0 .35rem; }
-.config-list .tag { margin-inline-end: .55rem; }
-.config-list dl { margin: 0; }
-.config-list dl > div { display: grid; grid-template-columns: 5.4em minmax(0, 1fr); gap: .65rem; margin-block: .2rem; }
-.config-list dd { text-align: start; font-weight: 400; }
-.config-list .note { margin-block-start: .45rem; }
-.score-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: .55rem; margin-block: .6rem; }
-.score-number { font-size: clamp(2.4rem, 5vw, 3.55rem); line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
-.score-number small { color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
-meter { width: 100%; height: 1.25rem; accent-color: var(--accent-strong); display: block; margin-block: .55rem .1rem; }
-meter::-webkit-meter-bar { background: var(--unknown-bg); border: 1px solid var(--rule); border-radius: .2rem; }
-meter::-webkit-meter-optimum-value { background: var(--accent-strong); border-radius: .13rem; }
-.scale { display: flex; justify-content: space-between; color: var(--muted); font-size: .76rem; font-variant-numeric: tabular-nums; }
-#score + .score-line ~ .note { margin-block-start: .9rem; }
-table { margin-block-start: .45rem; width: 100%; border-collapse: collapse; table-layout: fixed; }
-th, td { text-align: start; vertical-align: top; padding: .4rem .35rem; border-block-end: 1px solid var(--rule); overflow-wrap: anywhere; font-size: .8rem; }
-th { color: var(--muted); font-weight: 650; }
-tr:last-child td { border-block-end: 0; }
-.history th:first-child { width: 25%; }
-.history th:nth-child(2) { width: 45%; }
-footer { border-block-start: 1px solid var(--rule); padding-block-start: 1.05rem; }
-@media (max-width: 780px) { .egress-grid, .three { grid-template-columns: repeat(2, minmax(0, 1fr)); } .endpoint-card:first-child { grid-column: 1 / -1; } .network, .details { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 490px) { .egress-grid, .three { grid-template-columns: minmax(0, 1fr); } }
-@media print {
-  :root { color-scheme: light; }
-  .theme-picker { display: none; }
-  .toolbar { display: none; }
-  body { background: var(--surface); }
-  main { width: 100%; padding: 0; }
-  h1, h2 { break-after: avoid; }
-  tr, .endpoint-card { break-inside: avoid; }
-}
-"""
+STYLE = Path(__file__).with_name("claude_report.css").read_text(encoding="utf-8")
 
 
 OUTCOMES = {
@@ -214,7 +95,7 @@ def config_review(obs, deep):
     if dns.get("site_verdict") == "可能泄露":
         yield ("attention", "D01", "Chrome 安全 DNS / 当前网络解析器", "dns", "#dns",
                parts("网页标记可能泄露", ip(dns.get("ip")), dns.get("provider")),
-               "检查 Chrome → 设置 → 隐私和安全 → 安全性 → 使用安全 DNS，以及系统或现有网络客户端实际使用的解析器。只有发现不符合预期的解析器时，才修正对应设置。",
+               "如果实际使用的客户端出现 DNS 异常，检查该客户端和系统的 DNS 配置；独立无头浏览器的解析结果不能证明日常浏览器配置存在问题。",
                "用同一浏览器与网络复测 DNS；若 Claude Code 也异常，在启动它的终端单独验证域名解析。")
 
     if deep.get("outcome") == "possible_path_difference":
@@ -290,30 +171,46 @@ def account_risk_review(obs):
     abuse = obs.get("security", {}).get("abuse")
     dns = obs.get("dns", {})
     deep = obs.get("webrtc", {}).get("deep_check", {}).get("outcome")
+    family = (obs.get("egress", {}).get("ip") or {}).get("family")
     signals = {
         "abuse": {"有记录": "review", "无记录": "clear"}.get(abuse, "unknown"),
         "dns": ("review" if dns.get("site_verdict") == "可能泄露" else
                 "clear" if dns.get("ip") and dns.get("site_verdict") == "未检测到泄露" else "unknown"),
         "webrtc": {"possible_path_difference": "review", "matched_https_egress": "clear"}.get(deep, "unknown"),
+        "address_family": {"IPv4": "clear", "IPv6": "review"}.get(family, "unknown"),
     }
-    return {"account_risk": "unknown", "flagged": sum(value == "review" for value in signals.values()),
-            "observed": sum(value != "unknown" for value in signals.values()), "total": len(signals), "signals": signals}
+    flagged = sum(value == "review" for value in signals.values())
+    observed = sum(value != "unknown" for value in signals.values())
+    return {"account_risk": "unknown", "flagged": flagged, "observed": observed, "total": len(signals), "signals": signals,
+            "health_score": round(100 * (observed - flagged) / observed) if observed else None}
 
 
-def account_risk_panel(review):
-    labels = {"abuse": "S01 · 第三方 IP 滥用记录", "dns": "D01 · DNS 初筛", "webrtc": "U02 · WebRTC 深度复核"}
+def account_risk_panel():
+    content = fields((("账号风险评估", "缺少官方账号证据"),))
+    content += ('<p class="note">本次没有读取 Anthropic 账号状态或官方通知。网络健康评分不是封号概率，也不能证明账号状态。实际账号限制请以官方通知为准，核对 '
+                '<a href="https://www.anthropic.com/supported-countries">支持地区</a> 或联系 <a href="https://support.claude.com/">Claude 官方支持</a>。</p>')
+    return panel("account-risk", "A01 · Claude 账号风险评估", content)
+
+
+def network_health_panel(review):
+    labels = {"abuse": "S01 · 第三方 IP 滥用记录", "dns": "D01 · DNS 初筛", "webrtc": "U02 · WebRTC 深度复核", "address_family": "E01 · 地址族兼容性复核"}
     states = {"review": ("需复核", "attention"), "clear": ("本次未发现异常", ""), "unknown": ("证据不足", "")}
-    count = (f'{review["flagged"]} 项 / 已检测 {review["observed"]} 项' if review["observed"] else "未取得检测证据")
-    content = rows((
-        ("Claude 封号风险评分", tag("无法评估")),
+    observed, total = review["observed"], review["total"]
+    score = review["health_score"]
+    count = f'{review["flagged"]} 项 / 已检测 {observed} 项' if observed else "未取得检测证据"
+    if score is None:
+        content = '<div class="score-line"><strong>暂无评分</strong></div>'
+    else:
+        label = "已检测项评分" if observed == total else "部分检测评分"
+        content = (f'<div class="score-line"><strong class="score-number">{score} <small>/ 100</small></strong>{tag(label)}</div>'
+                   f'<meter min="0" max="100" value="{score}" aria-labelledby="network-health">{score} / 100</meter>')
+    content += rows((
         ("环境异常信号计数", escape(count)),
-        ("检测覆盖率", escape(f'{review["observed"]} / {review["total"]} 项')),
+        ("检测覆盖率", escape(f'{observed} / {total} 项')),
         *((labels[key], tag(*states[value])) for key, value in review["signals"].items()),
     ))
-    content += ('<p class="note">计数为需复核的环境检查项数，每项最多计一次；不是封号概率。IP 纯净度、地址族、IP 属性和地址变化不能用于推断账号处罚。未检测项不计为正常。</p>'
-                '<p class="note">本次没有读取 Anthropic 账号状态或官方通知。实际账号限制请以官方通知为准，核对 '
-                '<a href="https://www.anthropic.com/supported-countries">支持地区</a> 或联系 <a href="https://support.claude.com/">Claude 官方支持</a>。</p>')
-    return grid(panel("account-risk", "A01 · Claude 账号风险评估", content), "")
+    content += ('<p class="note">评分 = 无复核提示的已检测项数 ÷ 已检测项数 × 100，取整。四项等权，未知项不参与；不是封号概率。地址族项反映第三方检测完整性提示，IPv6 本身不是故障，不能从浏览器推断 Claude Code 的实际出口。IP 纯净度、IP 属性及地址变化不参与评分。</p>')
+    return panel("network-health", "N01 · 网络环境健康评分", content)
 
 
 def egress_details(obs):
@@ -382,7 +279,8 @@ def history_section(history):
     entries = history.get("entries", [])
     changes = history.get("exit_changes")
     if entries:
-        summary = f"{len(entries)} 条记录；相邻记录间完整地址变化 {shown(changes)} 次。" if changes is not None else f"{len(entries)} 条记录；无法比较全部地址。"
+        summary = (f"{len(entries)} 条记录；相邻记录间完整地址变化 {shown(changes)} 次。" if changes is not None else
+                   f"{len(entries)} 条记录；记录不足或无法比较全部地址。")
         content = table(("时间", "出口（脱敏）", "与本次完整地址"), (
             (entry.get("time"), parts(ip(entry.get("ip")), entry.get("city")),
              {True: "一致", False: "不一致"}.get(entry.get("matches_current_egress"), "未知")) for entry in entries
@@ -390,6 +288,8 @@ def history_section(history):
     else:
         summary = "站点没有保存记录。" if history.get("state") == "empty" else "未读取到历史面板。"
         content = ""
+    if history.get("scope") == "isolated_session":
+        summary = "仅本次独立无头会话，不读取用户浏览器历史。" + summary
     highlight = tag("出口地址有变化", "review") if isinstance(changes, int) and changes > 0 else ""
     return panel("history", "H01 · Claude 出口历史", f'{highlight}<p class="note">{summary}</p>{content}')
 
@@ -441,9 +341,67 @@ def code_path_section(path):
     return grid(panel("code-path", "C01 · Claude Code 实际网络路径", body), "")
 
 
+def simple_report(report, review):
+    obs = report.get("observation") or {}
+    path = report.get("claude_code_path") or {}
+    observed, total, flagged = review["observed"], review["total"], review["flagged"]
+    probe = path.get("probe", {}).get("state")
+    gateway_failed = path.get("loopback_tcp") == "unreachable"
+    if flagged or gateway_failed or probe == "failed":
+        headline, tone = "有检测项需要关注", "attention"
+    elif observed < total or report.get("error") or probe == "unavailable":
+        headline, tone = "部分检测尚未完成", ""
+    else:
+        headline, tone = "已检测的网络项目未发现异常", "good"
+
+    labels = {"abuse": "IP 滥用记录", "dns": "域名解析（DNS）", "webrtc": "实时通信网络（WebRTC）", "address_family": "地址族兼容性复核"}
+    states = {"clear": ("本次未发现异常", "good"), "review": ("需要复核", "attention"), "unknown": ("未能确认", "")}
+    score = review["health_score"]
+    score_display = (f'<strong class="score-number">{score} <small>/ 100</small></strong>' if score is not None else '<strong>暂无评分</strong>')
+    score_label = "网络健康评分" if observed == total or not observed else "部分检测评分"
+    meter = f'<meter min="0" max="100" value="{score}" aria-label="网络健康评分">{score} / 100</meter>' if score is not None else ""
+    completeness = "检测完成" if observed == total and not report.get("error") and probe != "unavailable" else "检测不完整"
+    status = (f'<section class="panel plain-summary" aria-labelledby="simple-result"><div>{tag(completeness, tone)}'
+              f'<h2 id="simple-result">{headline}</h2>'
+              f'<p>已检测 {observed}/{total} 项，其中 {flagged} 项需要复核。</p>'
+              '<p class="note">不代表 Claude 账号状态或整个网络均正常。</p></div>'
+              f'<div class="score-box"><div>{escape(score_label)}</div><div class="score-line">{score_display}</div>{meter}'
+              '<p class="note">四项等权，仅统计已检测项。</p></div></section>')
+    cli = ("未检测" if not path else "未检测到安装" if path.get("installed") is False else
+           "测试请求成功（当前配置的服务）" if probe == "completed" else
+           "测试请求失败" if probe == "failed" else
+           "本地网关连接失败" if gateway_failed else
+           "主动测试未完成" if probe == "unavailable" else "未发送实际模型请求")
+    region = parts(obs.get("attributes", {}).get("country"), obs.get("attributes", {}).get("city"))
+    family = (obs.get("egress", {}).get("ip") or {}).get("family")
+    evidence = {"abuse": "第三方记录", "dns": "解析器检测", "webrtc": "深度复核", "address_family": family or "未知"}
+    checks = '<table class="check-ledger"><thead><tr><th scope="col">检查项目</th><th scope="col">依据</th><th scope="col">结果</th></tr></thead><tbody>'
+    checks += ''.join(f'<tr><td>{escape(label)}</td><td>{escape(evidence[key])}</td><td>{tag(*states[review["signals"][key]])}</td></tr>' for key, label in labels.items())
+    checks += '</tbody></table>'
+    if family == "IPv6":
+        checks += '<p class="note">IPv6 本身不是故障。第三方检测提示部分结果可能不完整；此处仅观察独立检测浏览器，不代表 Claude Code 实际出口。</p>'
+    checks += fields((("检测到的出口地区", region), ("Claude Code", cli)))
+    actions = []
+    if report.get("error") or observed < total:
+        actions.append("有项目未取得完整数据。可以重新检测一次；仍无法完成时，查看详细报告中的失败原因。")
+    if flagged:
+        actions.append("如果 Claude 使用时确有连接或响应异常，请查看详细报告中的复核依据；不要仅凭评分修改网络配置。")
+    if gateway_failed or probe == "failed":
+        actions.append("Claude Code 的本地连接或测试请求存在异常，请检查实际报错并联系对应服务支持。")
+    elif probe == "unavailable":
+        actions.append("Claude Code 主动测试未完成，详细报告中有对应原因。")
+    if not actions:
+        actions.append("本次未确认需要修复的网络问题。若使用正常，无需修改设置；若仍有报错，请按报错排查。")
+    advice = '<ul class="plain-list">' + ''.join(f'<li>{escape(action)}</li>' for action in actions) + '</ul>'
+    advice += ('<p class="account-note"><strong>账号状态：</strong>本次未检查官方账号或处罚通知。如遇到登录或账号限制，请查看官方通知或联系 '
+               '<a href="https://support.claude.com/">Claude 官方支持</a>。</p>'
+               '<label class="detail-action" for="view-detail">查看完整技术分析</label>')
+    return status + grid(panel("simple-checks", "检测结果", checks) + panel("simple-advice", "接下来怎么做", advice), "simple-grid")
+
+
 def render_html(report):
     obs = report.get("observation")
-    subtitle = '<p class="note">浏览器面板仅涵盖当前浏览器和本次采样；Claude Code 面板仅涵盖其本机配置与连接证据，不代表远端公网出口。</p>'
+    subtitle = '<p class="note">浏览器面板仅涵盖独立无头浏览器和本次采样，不代表实际用户浏览器的配置或指纹；Claude Code 面板仅涵盖其本机配置与连接证据，不代表远端公网出口。</p>'
     if obs is None:
         overview = f'<div class="summary attention"><strong>检测未完成</strong><p>{escape(fact("原因", report.get("error")))}</p></div>'
         content = ""
@@ -457,7 +415,10 @@ def render_html(report):
                    + configuration_panel(findings))
     if obs is None and "claude_code_path" in report:
         content += code_path_section(report["claude_code_path"])
-    content = account_risk_panel(report.get("account_risk_review") or account_risk_review(obs)) + content
+    review = report.get("account_risk_review") or account_risk_review(obs)
+    if "address_family" not in review.get("signals", {}):
+        review = account_risk_review(obs)
+    content = grid(network_health_panel(review) + account_risk_panel(), "technical-overview") + content
     cleanup = report.get("cleanup_warning")
     if cleanup:
         content += f'<p class="note">浏览器会话关闭异常：{escape(shown(cleanup))}</p>'
@@ -475,21 +436,32 @@ def render_html(report):
 <body>
 <main>
 <div class="toolbar">
-<nav aria-label="报告导航"><a href="#report-start">本机报告</a><a href="#account-risk">账号风险</a>{'<a class="jump" href="#configuration">配置建议</a><a href="#score">IP 画像</a><a href="#webrtc">WebRTC</a><a href="#history">出口历史</a>' if obs is not None else ''}{'<a href="#code-path">Claude Code 路径</a>' if "claude_code_path" in report else ''}</nav>
+<div class="shell-top">
+<div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M6 12h4l2-4 3 8 2-4h1"/></svg></span>Claude Doctor</div>
+<div class="report-controls">
+<fieldset class="theme-picker view-picker">
+<legend class="visually-hidden">报告模式</legend>
+<label class="theme-option"><input type="radio" name="report-view" id="view-simple" checked><span>简洁报告</span></label>
+<label class="theme-option"><input type="radio" name="report-view" id="view-detail"><span>技术详情</span></label>
+</fieldset>
 <fieldset class="theme-picker">
 <legend class="visually-hidden">报告外观</legend>
-<label class="theme-option"><input type="radio" name="report-theme" id="theme-system" checked><span>跟随系统</span></label>
-<label class="theme-option"><input type="radio" name="report-theme" id="theme-light"><span>浅色</span></label>
+<label class="theme-option"><input type="radio" name="report-theme" id="theme-system"><span>跟随系统</span></label>
+<label class="theme-option"><input type="radio" name="report-theme" id="theme-light" checked><span>浅色</span></label>
 <label class="theme-option"><input type="radio" name="report-theme" id="theme-dark"><span>深色</span></label>
 </fieldset>
 </div>
+</div>
+<nav class="technical-view" aria-label="技术报告导航"><a href="#report-start">报告顶部</a><a href="#account-risk">账号风险</a><a href="#network-health">网络健康</a>{'<a class="jump" href="#configuration">配置建议</a><a href="#score">IP 画像</a><a href="#webrtc">WebRTC</a><a href="#history">出口历史</a>' if obs is not None else ''}{'<a href="#code-path">Claude Code 路径</a>' if "claude_code_path" in report else ''}</nav>
+</div>
 <header id="report-start">
-<h1>Claude Doctor 本机环境检测</h1>
-<p class="note">本次浏览器网络快照；地址与指纹已脱敏。</p>
-<div class="meta"><time>{escape(shown(report.get('timestamp')))}</time><span>{escape(shown(report.get('context')))}</span></div>
+<h1>本机网络健康报告</h1>
+<p class="note simple-view">独立检测，不操作您的浏览器或读取登录信息。</p>
+<p class="note technical-view">独立无头浏览器网络快照；不打开用户浏览器界面，不读取用户浏览器配置；地址与指纹已脱敏。</p>
+<div class="meta"><time>{escape(shown(report.get('timestamp')))}</time><span class="technical-view">{escape(shown(report.get('context')))}</span></div>
 </header>
-{overview}
-{content}
+<div class="technical-view">{overview}{content}</div>
+<div class="simple-view">{simple_report(report, review)}</div>
 <footer>
 <p><a href="https://ip.net.coffee/claude/">Net.Coffee Claude 检测</a> / <a href="https://ip.net.coffee/webrtc/">WebRTC 深度检测</a></p>
 {subtitle}

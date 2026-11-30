@@ -34,9 +34,9 @@ class ClaudeHtmlReportTests(unittest.TestCase):
         self.assertNotIn("<script>", html)
 
     def test_failed_collection_has_no_positive_leak_conclusion(self):
-        html = self.render({"error": "bsk_unavailable"})
+        html = self.render({"error": "playwright_unavailable"})
         self.assertIn("检测未完成", html)
-        self.assertIn("bsk_unavailable", html)
+        self.assertIn("playwright_unavailable", html)
         self.assertNotIn("未发现出口差异", html)
 
     def test_observed_ipv6_and_browser_history_only_trigger_review(self):
@@ -83,7 +83,7 @@ class ClaudeHtmlReportTests(unittest.TestCase):
         self.assertIn("未发现出口差异", html)
 
     def test_code_path_is_independent_of_browser_and_public_egress_is_unknown(self):
-        html = self.render({"error": "bsk_unavailable", "claude_code_path": {
+        html = self.render({"error": "playwright_unavailable", "claude_code_path": {
             "installed": True, "configured_endpoint": {"kind": "loopback", "family": "IPv4", "port": 3425},
             "loopback_tcp": "reachable", "probe": {"state": "completed", "cli_connections": [{"family": "IPv4", "kind": "loopback"}],
             "gateway_traffic": [{"family": "IPv4", "kind": "benchmark_range", "interface": "tunnel", "bytes": 10}]},
@@ -103,10 +103,13 @@ class ClaudeHtmlReportTests(unittest.TestCase):
         html = self.render({"observation": {"reputation": {"score": 100},
             "security": {"abuse": "无记录"}, "dns": {"site_verdict": "未检测到泄露", "ip": {"family": "IPv4"}},
             "webrtc": {"deep_check": {"outcome": "matched_https_egress"}},
-            "egress": {"ip": {"family": "IPv6"}}, "history": {"exit_changes": 5}}})
-        panel = html.split('id="account-risk"', 1)[1].split('</section>', 1)[0]
-        self.assertIn('无法评估', panel)
-        self.assertIn('0 项 / 已检测 3 项', panel)
+            "egress": {"ip": {"family": "IPv4"}}, "history": {"exit_changes": 5}}})
+        account = html.split('id="account-risk"', 1)[1].split('</section>', 1)[0]
+        self.assertIn('缺少官方账号证据', account)
+        self.assertNotIn('Claude 封号风险评分', html)
+        panel = html.split('id="network-health"', 1)[1].split('</section>', 1)[0]
+        self.assertIn('0 项 / 已检测 4 项', panel)
+        self.assertIn('100 / 100', panel)
         self.assertIn('不是封号概率', panel)
 
     def test_account_risk_environment_flags_and_missing_checks_stay_distinct(self):
@@ -115,8 +118,67 @@ class ClaudeHtmlReportTests(unittest.TestCase):
         result = assess({'security': {'abuse': '有记录'}, 'dns': {'site_verdict': '未检测到泄露'},
                          'webrtc': {'deep_check': {'outcome': 'possible_path_difference'}}})
         self.assertEqual(result['account_risk'], 'unknown')
-        self.assertEqual((result['flagged'], result['observed'], result['total']), (2, 2, 3))
-        html = self.render({'error': 'bsk_unavailable'})
-        panel = html.split('id="account-risk"', 1)[1].split('</section>', 1)[0]
+        self.assertEqual((result['flagged'], result['observed'], result['total']), (2, 2, 4))
+        self.assertEqual(result['health_score'], 0)
+        partial = assess({'security': {'abuse': '无记录'}, 'webrtc': {'deep_check': {'outcome': 'possible_path_difference'}}})
+        self.assertEqual((partial['health_score'], partial['observed']), (50, 2))
+        self.assertIsNone(assess({})['health_score'])
+        html = self.render({'account_risk_review': partial})
+        self.assertIn('部分检测评分', html)
+        self.assertIn('50 / 100', html)
+        html = self.render({'error': 'playwright_unavailable'})
+        panel = html.split('id="network-health"', 1)[1].split('</section>', 1)[0]
+        self.assertIn('暂无评分', panel)
         self.assertIn('未取得检测证据', panel)
         self.assertNotIn('0 项 / 已检测', panel)
+
+    def test_isolated_history_discloses_scope_and_insufficient_samples(self):
+        html = self.render({"observation": {"history": {"scope": "isolated_session", "entries": [{"ip": {"family": "IPv4"}}]}}})
+        self.assertIn("仅本次独立无头会话，不读取用户浏览器历史", html)
+        self.assertIn("记录不足", html)
+        self.assertIn("不代表实际用户浏览器的配置或指纹", html)
+
+    def test_simple_report_preserves_incomplete_and_failed_states(self):
+        obs = {"security": {"abuse": "无记录"},
+               "dns": {"site_verdict": "未检测到泄露", "ip": {"family": "IPv4"}},
+               "webrtc": {"deep_check": {"outcome": "matched_https_egress"}}}
+        obs["egress"] = {"ip": {"family": "IPv4"}}
+        healthy = self.render({"observation": obs})
+        self.assertIn('id="view-simple" checked', healthy)
+        simple = healthy.split('<div class="simple-view">', 1)[1]
+        self.assertIn("已检测的网络项目未发现异常", simple)
+        self.assertIn("不代表 Claude 账号状态", simple)
+        self.assertIn("本次未确认需要修复", simple)
+        failed = self.render({"observation": obs, "claude_code_path": {"installed": True, "probe": {"state": "failed"}}})
+        simple = failed.split('<div class="simple-view">', 1)[1]
+        self.assertIn("有检测项需要关注", simple)
+        self.assertIn("测试请求失败", simple)
+        missing = self.render({"error": "playwright_unavailable"}).split('<div class="simple-view">', 1)[1]
+        self.assertIn("部分检测尚未完成", missing)
+        self.assertIn("暂无评分", missing)
+        self.assertNotIn("本次未发现异常", missing)
+
+    def test_simple_report_explains_partial_score_and_local_connection_failure(self):
+        html = self.render({"observation": {"security": {"abuse": "无记录"}},
+                            "claude_code_path": {"installed": True, "loopback_tcp": "unreachable",
+                                                 "probe": {"state": "not_requested"}}})
+        simple = html.split('<div class="simple-view">', 1)[1]
+        self.assertIn("部分检测评分", simple)
+        self.assertIn("本地网关连接失败", simple)
+        self.assertIn("有检测项需要关注", simple)
+        self.assertIn("已检测 1/4 项", simple)
+        self.assertIn('for="view-detail"', simple)
+        self.assertNotIn("已检测的网络项目未发现异常", simple)
+
+    def test_ipv6_observation_is_review_not_confirmed_failure_or_account_risk(self):
+        assess = runpy.run_path(str(SCRIPTS / 'claude_html_report.py'))['account_risk_review']
+        obs = {"security": {"abuse": "无记录"}, "dns": {"site_verdict": "未检测到泄露", "ip": {"family": "IPv4"}},
+               "webrtc": {"deep_check": {"outcome": "matched_https_egress"}}, "egress": {"ip": {"family": "IPv6"}}}
+        result = assess(obs)
+        self.assertEqual((result['health_score'], result['flagged'], result['observed']), (75, 1, 4))
+        self.assertEqual(result['account_risk'], 'unknown')
+        html = self.render({'observation': obs})
+        self.assertIn('IPv6 本身不是故障', html)
+        self.assertIn('75 / 100', html)
+        self.assertIn('兼容性复核', html)
+        self.assertEqual(assess({})['signals']['address_family'], 'unknown')
