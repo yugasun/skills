@@ -182,3 +182,33 @@ class ClaudeHtmlReportTests(unittest.TestCase):
         self.assertIn('75 / 100', html)
         self.assertIn('兼容性复核', html)
         self.assertEqual(assess({})['signals']['address_family'], 'unknown')
+
+    def test_followup_distinguishes_observation_from_failed_local_connection(self):
+        assess = runpy.run_path(str(SCRIPTS / 'claude_html_report.py'))
+        obs = {"security": {"abuse": "无记录"}, "dns": {"site_verdict": "未检测到泄露", "ip": {"family": "IPv4"}},
+               "webrtc": {"deep_check": {"outcome": "matched_https_egress"}}, "egress": {"ip": {"family": "IPv6"}}}
+        report = {"observation": obs, "claude_code_path": {"installed": True, "loopback_tcp": "reachable"}}
+        review = assess['account_risk_review'](obs)
+        followup = assess['next_step'](report, review)
+        self.assertEqual(followup['action'], 'review')
+        self.assertEqual([item['id'] for item in followup['items']], ['E01'])
+        simple = self.render(report).split('<div class="simple-view">', 1)[1]
+        self.assertIn('一键复核', simple)
+        self.assertNotIn('一键修复', simple)
+        report['claude_code_path']['loopback_tcp'] = 'unreachable'
+        followup = assess['next_step'](report, review)
+        self.assertEqual(followup['action'], 'diagnose')
+        self.assertEqual(followup['items'][0]['id'], 'C01')
+        simple = self.render(report).split('<div class="simple-view">', 1)[1]
+        self.assertIn('一键排查', simple)
+        self.assertIn('确认修复方案', simple)
+
+    def test_followup_missing_evidence_and_clean_results(self):
+        module = runpy.run_path(str(SCRIPTS / 'claude_html_report.py'))
+        followup, assess = module['next_step'], module['account_risk_review']
+        self.assertEqual(followup({'error': 'playwright_unavailable'}, assess(None))['action'], 'review')
+        obs = {"security": {"abuse": "无记录"}, "dns": {"site_verdict": "未检测到泄露", "ip": {"family": "IPv4"}},
+               "webrtc": {"deep_check": {"outcome": "matched_https_egress"}}, "egress": {"ip": {"family": "IPv4"}}}
+        self.assertEqual(followup({'observation': obs}, assess(obs))['action'], 'none')
+        report = {'observation': obs, 'claude_code_path': {'probe': {'state': 'failed'}}}
+        self.assertEqual(followup(report, assess(obs))['action'], 'diagnose')

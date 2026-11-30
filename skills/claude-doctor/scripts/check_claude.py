@@ -331,7 +331,7 @@ def collect():
 
 
 def main():
-    from claude_html_report import account_risk_review, render_html
+    from claude_html_report import account_risk_review, next_step, render_html
     from claude_code_path import collect_code_path
     import sys
 
@@ -345,6 +345,7 @@ def main():
         report = collect()
         report["claude_code_path"] = collect_code_path(active=args.probe_claude_code)
         report["account_risk_review"] = account_risk_review(report.get("observation"))
+        report["next_step"] = next_step(report, report["account_risk_review"])
         content = render_html(report) if args.format == "html" else json.dumps(report, ensure_ascii=True, indent=2) + "\n"
         stream.write(content.encode("utf-8"))
 

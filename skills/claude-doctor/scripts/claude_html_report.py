@@ -341,6 +341,30 @@ def code_path_section(path):
     return grid(panel("code-path", "C01 · Claude Code 实际网络路径", body), "")
 
 
+def next_step(report, review):
+    path = report.get("claude_code_path") or {}
+    probe = path.get("probe", {}).get("state")
+    items = []
+    if path.get("loopback_tcp") == "unreachable":
+        items.append({"id": "C01", "kind": "failure", "message": "Claude Code 本地网关连接失败，需定位本地服务故障。"})
+    if probe == "failed":
+        items.append({"id": "C01", "kind": "failure", "message": "Claude Code 测试请求失败，需确认具体错误及原因。"})
+    messages = {"abuse": ("S01", "第三方 IP 滥用记录需核实；不代表当前用户或账号违规。"),
+                "dns": ("D01", "域名解析检测有提示，需复核检测证据。"),
+                "webrtc": ("U02", "实时通信网络检测发现差异，需复核检测证据。"),
+                "address_family": ("E01", "检测浏览器使用 IPv6，第三方检测可能不完整；不代表 Claude Code 故障。")}
+    for key, state in review["signals"].items():
+        if state == "review":
+            check, message = messages[key]
+            items.append({"id": check, "kind": "review", "message": message})
+    if report.get("error") or review["observed"] < review["total"]:
+        items.append({"id": "N01", "kind": "incomplete", "message": "有项目未取得完整数据，可补充检测。"})
+    if probe == "unavailable":
+        items.append({"id": "C01", "kind": "incomplete", "message": "Claude Code 主动测试未完成。"})
+    action = "diagnose" if any(item["kind"] == "failure" for item in items) else "review" if items else "none"
+    return {"action": action, "items": items}
+
+
 def simple_report(report, review):
     obs = report.get("observation") or {}
     path = report.get("claude_code_path") or {}
@@ -381,18 +405,14 @@ def simple_report(report, review):
     if family == "IPv6":
         checks += '<p class="note">IPv6 本身不是故障。第三方检测提示部分结果可能不完整；此处仅观察独立检测浏览器，不代表 Claude Code 实际出口。</p>'
     checks += fields((("检测到的出口地区", region), ("Claude Code", cli)))
-    actions = []
-    if report.get("error") or observed < total:
-        actions.append("有项目未取得完整数据。可以重新检测一次；仍无法完成时，查看详细报告中的失败原因。")
-    if flagged:
-        actions.append("如果 Claude 使用时确有连接或响应异常，请查看详细报告中的复核依据；不要仅凭评分修改网络配置。")
-    if gateway_failed or probe == "failed":
-        actions.append("Claude Code 的本地连接或测试请求存在异常，请检查实际报错并联系对应服务支持。")
-    elif probe == "unavailable":
-        actions.append("Claude Code 主动测试未完成，详细报告中有对应原因。")
-    if not actions:
-        actions.append("本次未确认需要修复的网络问题。若使用正常，无需修改设置；若仍有报错，请按报错排查。")
-    advice = '<ul class="plain-list">' + ''.join(f'<li>{escape(action)}</li>' for action in actions) + '</ul>'
+    followup = next_step(report, review)
+    if followup["action"] == "none":
+        advice = '<p>本次未确认需要修复的网络问题。若使用正常，无需修改设置；若仍有报错，请按报错排查。</p>'
+    else:
+        choice = "一键排查" if followup["action"] == "diagnose" else "一键复核"
+        advice = '<ul class="plain-list">' + ''.join(f'<li>{escape(item["message"])}</li>' for item in followup["items"]) + '</ul>'
+        advice += f'<p><strong>推荐下一步：{choice}</strong></p><p>回到刚才的 AI 对话，回复「{choice}」即可继续，无需自己运行命令。</p>'
+        advice += ('<p class="note">先进行只读检查；确认具体故障后，由您确认修复方案，再执行和复测。此 HTML 文件不会修改系统设置。</p>' if followup["action"] == "diagnose" else '<p class="note">仅复核已有检测证据，不会为了提高评分修改网络或账号设置。</p>')
     advice += ('<p class="account-note"><strong>账号状态：</strong>本次未检查官方账号或处罚通知。如遇到登录或账号限制，请查看官方通知或联系 '
                '<a href="https://support.claude.com/">Claude 官方支持</a>。</p>'
                '<label class="detail-action" for="view-detail">查看完整技术分析</label>')

@@ -19,7 +19,7 @@ Interpret natural-language requests the same way. A generic request to fix Claud
 
 In `check`, do not write configuration, install/update software, restart applications or services, clear caches, sign out, or change DNS, proxy or credentials. Reference documents describe possible remedies, not permission to apply them.
 
-If all checks pass, report the result and stop. If actionable issues are found, present the evidence, proposed changes, expected outcomes and any rollback steps. Ask the user to confirm `repair` for the proposed scope. An explicit confirmation after seeing that plan authorizes repair within that scope; do not ask again for each already approved change. If new issues require different changes, present them for confirmation first. If the user declines or does not confirm, leave the system unchanged.
+After every check, follow [the guided next-step workflow](references/follow-up.md) in the conversation, not just the report. If a local fault has a verified cause and a concrete repair plan, offer one-click repair and apply only the approved changes. If only review prompts or incomplete evidence exist, offer read-only review instead. Never modify settings merely to raise a score or reduce apparent account risk.
 
 ## Check workflow
 
@@ -34,6 +34,7 @@ For `check claude`, follow [the local environment workflow and report format](re
 ## Repair workflow
 
 1. Verify that the approved findings still apply. If the check is stale or missing, repeat relevant read-only probes; obtain confirmation for any new repair scope.
+   Treat replies such as `一键排查` or `一键复核` as requests for read-only diagnosis; `一键修复` after a concrete plan is approval for that plan only. If no plan exists yet, diagnose first and present it. Do not ask for repeat approval of the same approved scope.
 2. **Repair one cause at a time.** Prefer application-local changes over system-wide ones. Back up affected settings, preserve unrelated settings and apply only approved changes using supported configuration and official installation instructions.
 3. **Verify.** Repeat the failed probe and the original operation in the affected client. If login requires user interaction or a test would consume paid API usage, let the user perform or authorize it. Roll back ineffective changes; do not claim a repair based only on a successful DNS lookup.
 

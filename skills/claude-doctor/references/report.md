@@ -42,7 +42,7 @@ Group related failing or warning checks by likely root cause. Give every FAIL/WA
 
 Use P1 for a confirmed blocking fault, P2 for degradation and P3 for optional improvements. Label causes confirmed, likely or unknown; rank evidence ahead of speculation. For a proposed local modification, state the exact affected setting/file, intended change, likely impact and rollback method beneath the table if it does not fit. For an official service incident, recommend checking status and retesting after recovery, not changing local settings. For account restrictions, direct the user to official support/verification. For gaps in evidence, suggest the next diagnostic probe rather than a speculative fix.
 
-If there are no actionable local faults, say `当前无需本机修复` and do not request repair confirmation. Otherwise list only the actionable plan IDs and ask the user to confirm `claude-doctor repair` for those changes. Check mode never applies them.
+Use the [guided next-step workflow](follow-up.md) after presenting this report. If there is no actionable local fault, do not request repair approval; offer read-only follow-up for unresolved checks. Otherwise list only actionable plan IDs and offer one-click repair of those changes. Check mode never applies them.
 
 ## 4. Repair verification (repair mode only)
 
