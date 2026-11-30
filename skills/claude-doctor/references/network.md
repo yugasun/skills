@@ -1,5 +1,9 @@
 # Network diagnosis
 
+## Public network information
+
+Begin a general check here. Ask for consent to query an external IP-information service from the affected computer, naming the service and data disclosed. With consent, use a standard public IP lookup, for example `https://ipinfo.io/json`, without credentials. Use bounded HTTPS requests and parse only the returned IP address, country and provider/ASN fields locally. Mask addresses in the report. Record the observed address family, lookup source, timestamp and client context. A shell observation describes that shell's connection to the lookup service; the Claude client may use a different connection. If lookup fails or data is missing, report unavailable fields and proceed with local DNS and HTTPS checks. Treat location and provider information as descriptive observations. For eligibility questions consult the official supported-country list and official support.
+
 ## Read-only probes
 
 Test `claude.ai` for the web surface and `api.anthropic.com` for the API/CLI surface. Substitute the actual configured authorized API host if different. Run each probe on the affected host and note which client/network context it represents. A shell, browser and desktop app may use different proxy and resolver settings.
